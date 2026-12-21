@@ -1,0 +1,14 @@
+# One service per part of the robot. The camera "brain" will be added here later.
+services:
+  face:
+    build: ./face-renderer
+    ports:
+      - "5173:5173"   # face page + command relay at ws://localhost:5173/ws
+    volumes:
+      - ./face-renderer:/app            # live-edit the source from the host
+      - face_node_modules:/app/node_modules  # keep the container's own node_modules
+    environment:
+      - VITE_POLLING=1  # file watching through a Windows bind mount needs polling
+
+volumes:
+  face_node_modules:

@@ -7,7 +7,6 @@ export type ConnectionStatus = 'connecting' | 'open' | 'closed';
  * with backoff, so the brain and the face can start in any order.
  */
 export class CommandConnection {
-  private ws: WebSocket | null = null;
   private retryMs = 500;
 
   constructor(
@@ -22,7 +21,6 @@ export class CommandConnection {
   private connect(): void {
     this.onStatus('connecting');
     const ws = new WebSocket(this.url);
-    this.ws = ws;
     ws.onopen = () => {
       this.retryMs = 500;
       this.onStatus('open');
