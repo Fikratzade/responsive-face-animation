@@ -22,6 +22,9 @@ const panel = new TestPanel(dispatch, params.get('panel') !== '0');
 function dispatch(cmd: Command, source: string): void {
   controller.apply(cmd);
   if (source !== 'mouse') panel.log(`${source}: ${JSON.stringify(cmd)}`);
+  // Commands from the panel and keyboard never go through the relay; announce them
+  // in the page so add-ons such as the voice can react too.
+  if (source !== 'ws') window.dispatchEvent(new CustomEvent('face-command', { detail: cmd }));
 }
 
 const url = defaultRelayUrl();

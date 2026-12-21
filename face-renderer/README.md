@@ -48,7 +48,8 @@ URL options: `?panel=0` hides the panel at start (kiosk), `?ws=ws://host:port/ws
 
 `src/voice.ts` loads the robot's voice ([`../voice-renderer/`](../voice-renderer/README.md), its own project and container) into this page from
 `http://<host>:5174/embed.js`, so face and sounds need only one URL. The voice listens to the relay by itself; the face knows nothing else about it.
-The first click or key press on the page turns the sound on, and a small "click for sound" hint shows until then.
+The first click or key press on the page turns the sound on (it answers with a happy giggle), and a small "click for sound" hint shows until then.
+The test panel and keyboard make sounds too: they don't go through the relay, so `main.ts` announces them as `face-command` window events, which the voice listens to.
 If the voice container isn't running, the panel logs that and the face works as before.
 
 ## Architecture

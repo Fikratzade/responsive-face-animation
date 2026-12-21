@@ -55,7 +55,10 @@ new commands without breaking it.
 
 * **Inside another page (normal use).** The voice server also serves `/embed.js`. Any page can `import('http://<host>:5174/embed.js')`
   and the whole voice runs there, with no UI except a small "click for sound" hint until the first click or key press turns the sound on.
+  The moment sound comes on it says hello with the happy giggle, so you know it works before the brain sends anything.
   It connects to that page's own `/ws` (where the face serves the relay), or to `?ws=...` from the page URL.
+  The host page can also hand it commands that skip the relay (its own buttons or keyboard) with
+  `window.dispatchEvent(new CustomEvent('face-command', { detail: cmd }))`.
   The face page does this by default (`face-renderer/src/voice.ts`). CORS is enabled on the voice server so another origin can load it.
 * **On its own page** at http://localhost:5174, the sound lab with the test panel.
 

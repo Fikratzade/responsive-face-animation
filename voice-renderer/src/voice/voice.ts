@@ -33,18 +33,17 @@ export class Voice {
     this.synth.ctx.addEventListener('statechange', () => this.updateMute());
     this.updateMute();
 
-    new RelayConnection(
-      opts.relayUrl,
-      (raw) => {
-        const cmd = parseVoiceCommand(raw);
-        if (cmd) this.controller.handle(cmd, performance.now());
-      },
-      opts.onStatus,
-    );
+    new RelayConnection(opts.relayUrl, (raw) => this.hear(raw), opts.onStatus);
     setInterval(() => this.controller.tick(performance.now()), 50);
     // Works without a click when the browser allows autoplay (e.g. Chromium kiosk with
     // --autoplay-policy=no-user-gesture-required); otherwise call unlock() from a click.
     void this.unlock();
+  }
+
+  /** A protocol v1 message (JSON text or object) from anywhere; ignored if it has no sound. */
+  hear(message: unknown): void {
+    const cmd = parseVoiceCommand(message);
+    if (cmd) this.controller.handle(cmd, performance.now());
   }
 
   get unlocked(): boolean {

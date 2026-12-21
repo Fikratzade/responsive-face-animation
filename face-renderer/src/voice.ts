@@ -8,6 +8,7 @@
  *   ?voice=0         no voice
  *
  * If the voice isn't running, the face works exactly as before.
+ * Commands from the test panel and keyboard reach it as 'face-command' window events (main.ts).
  */
 export function loadVoice(log: (text: string) => void): void {
   const param = new URLSearchParams(location.search).get('voice');
