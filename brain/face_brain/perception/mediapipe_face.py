@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 from pathlib import Path
 from typing import Sequence
 
@@ -31,6 +32,7 @@ class MediaPipeFacePerceiver:
             running_mode=vision.RunningMode.VIDEO,
             num_faces=max_faces,
             output_face_blendshapes=True,
+            output_facial_transformation_matrixes=True,  # head pose
         )
         self._landmarker = vision.FaceLandmarker.create_from_options(options)
         self._keep_landmarks = keep_landmarks
@@ -51,15 +53,29 @@ class MediaPipeFacePerceiver:
             shapes = {}
             if result.face_blendshapes and i < len(result.face_blendshapes):
                 shapes = {c.category_name: c.score for c in result.face_blendshapes[i]}
+            pitch = yaw = roll = None
+            mats = result.facial_transformation_matrixes
+            if mats and i < len(mats):
+                pitch, yaw, roll = _euler_degrees(mats[i])
             faces.append(FaceObservation(
                 center_x=(x0 + x1) / 2,
                 center_y=(y0 + y1) / 2,
                 width=x1 - x0,
                 height=y1 - y0,
                 blendshapes=shapes,
+                pitch=pitch, yaw=yaw, roll=roll,
                 landmarks=list(zip(xs, ys)) if self._keep_landmarks else (),
             ))
         return faces
 
     def close(self) -> None:
         self._landmarker.close()
+
+
+def _euler_degrees(matrix) -> tuple[float, float, float]:
+    """Pitch, yaw, roll (degrees) from MediaPipe's 4x4 face transformation matrix."""
+    r = [[float(matrix[row][col]) for col in range(3)] for row in range(3)]
+    pitch = math.degrees(math.atan2(r[2][1], r[2][2]))
+    yaw = math.degrees(math.asin(max(-1.0, min(1.0, -r[2][0]))))
+    roll = math.degrees(math.atan2(r[1][0], r[0][0]))
+    return pitch, yaw, roll

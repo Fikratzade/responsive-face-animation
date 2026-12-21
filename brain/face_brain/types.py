@@ -25,6 +25,12 @@ class FaceObservation:
     height: float  # face box height as a fraction of the image height
     # Expression coefficients 0..1 keyed by ARKit-style names, e.g. "mouthSmileLeft".
     blendshapes: Mapping[str, float] = field(default_factory=dict)
+    # Head pose in degrees, if the perceiver provides it. Signs: pitch > 0 chin up,
+    # yaw > 0 turned to the image's right, roll > 0 tilted. Behaviors should rely on
+    # changes and magnitudes rather than exact signs.
+    pitch: float | None = None
+    yaw: float | None = None
+    roll: float | None = None
     # Optional landmark points (x, y) for debug drawing. Never needed by behaviors.
     landmarks: Sequence[tuple[float, float]] = ()
 

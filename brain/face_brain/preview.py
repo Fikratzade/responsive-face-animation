@@ -10,9 +10,9 @@ WINDOW = "face_brain"
 
 
 class Preview:
-    def __init__(self, gaze=None, smile=None, output=None):
+    def __init__(self, gaze=None, emotion=None, output=None):
         self.gaze = gaze
-        self.smile = smile
+        self.emotion = emotion
         self.output = output
 
     def show(self, frame: Frame, percept: Percept, fps: float) -> bool:
@@ -39,12 +39,23 @@ class Preview:
             if g is not None:  # where the robot looks, drawn in the face's (viewer's) space
                 cx, cy = int((g[0] + 1) / 2 * w), int((g[1] + 1) / 2 * h)
                 cv2.circle(img, (cx, cy), 10, (0, 200, 255), 2)
-        if self.smile is not None:
-            s = self.smile.score
-            lines.append(f"smile: {s:.2f} {'(smiling back)' if self.smile.smiling else ''}")
-            cv2.rectangle(img, (10, h - 24), (10 + int(200 * s), h - 10),
-                          (80, 220, 120) if self.smile.smiling else (200, 200, 200), -1)
-            cv2.rectangle(img, (10, h - 24), (210, h - 10), (255, 255, 255), 1)
+        if self.emotion is not None:
+            e = self.emotion
+            r = e.reaction
+            answer = "" if r is None else f" -> {r.expression}" + (f" + {r.gesture}" if r.gesture else "")
+            lines.append(f"you: {e.current or 'neutral'}{answer}")
+            # One bar per emotion score; the threshold to react is the tick mark.
+            for i, (name, s) in enumerate(e.scores.items()):
+                y = h - 14 - (len(e.scores) - 1 - i) * 18
+                active = name == e.current
+                cv2.putText(img, name, (10, y + 4), cv2.FONT_HERSHEY_SIMPLEX, 0.45,
+                            (255, 255, 255), 1, cv2.LINE_AA)
+                x0 = 90
+                cv2.rectangle(img, (x0, y - 6), (x0 + int(160 * s), y + 4),
+                              (80, 220, 120) if active else (200, 200, 200), -1)
+                cv2.rectangle(img, (x0, y - 6), (x0 + 160, y + 4), (255, 255, 255), 1)
+                tick = x0 + int(160 * e.cfg.on[name])
+                cv2.line(img, (tick, y - 8), (tick, y + 6), (0, 200, 255), 1)
         if self.output is not None and hasattr(self.output, "connected"):
             lines.append("face: connected" if self.output.connected else "face: not connected")
         for i, text in enumerate(lines):

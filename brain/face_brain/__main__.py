@@ -23,7 +23,10 @@ def parse_args(argv=None) -> argparse.Namespace:
                    help="don't connect to a face; only log commands")
     p.add_argument("--no-preview", action="store_true", help="no debug window (headless, e.g. a Pi)")
     p.add_argument("--no-gaze", action="store_true", help="disable gaze following")
-    p.add_argument("--no-smile", action="store_true", help="disable smile mirroring")
+    p.add_argument("--no-emotions", action="store_true", help="don't react to facial expressions")
+    p.add_argument("--no-gestures", action="store_true", help="don't answer nods, shakes, tilts, winks")
+    p.add_argument("--personality", choices=["playful", "mirror"], default="playful",
+                   help="playful (default): mirrors and sometimes answers in a fun way; mirror: copies you")
     p.add_argument("--no-mirror", action="store_true",
                    help="camera image is already mirrored (don't flip gaze x)")
     p.add_argument("-v", "--verbose", action="store_true", help="debug logging, including every gaze command")
@@ -57,7 +60,8 @@ def main(argv=None) -> None:
     cfg = AppConfig(camera=args.camera, backend=backend, width=w, height=h,
                     face_url=None if args.no_face else args.face_url,
                     preview=not args.no_preview,
-                    enable_gaze=not args.no_gaze, enable_smile=not args.no_smile,
+                    enable_gaze=not args.no_gaze, enable_emotions=not args.no_emotions,
+                    enable_gestures=not args.no_gestures, personality=args.personality,
                     log_gaze=args.verbose)
     cfg.gaze.mirror = not args.no_mirror
     build_and_run(cfg)

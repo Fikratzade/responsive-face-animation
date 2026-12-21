@@ -6,7 +6,8 @@ import logging
 import time
 from dataclasses import dataclass, field
 
-from .behaviors import GazeFollow, GazeFollowConfig, SmileMirror, SmileMirrorConfig
+from .behaviors import (POLICIES, EmotionConfig, EmotionResponse, GazeFollow, GazeFollowConfig,
+                        HeadGestureConfig, HeadGestures)
 from .brain import Brain
 from .outputs import ConsoleOutput, FaceOutput, MultiOutput
 from .perception.base import FacePerceiver
@@ -25,9 +26,12 @@ class AppConfig:
     face_url: str | None = "ws://localhost:5173/ws"  # None: no renderer, console only
     preview: bool = True
     gaze: GazeFollowConfig = field(default_factory=GazeFollowConfig)
-    smile: SmileMirrorConfig = field(default_factory=SmileMirrorConfig)
+    emotion: EmotionConfig = field(default_factory=EmotionConfig)
+    gestures: HeadGestureConfig = field(default_factory=HeadGestureConfig)
+    personality: str = "playful"  # key of behaviors.POLICIES
     enable_gaze: bool = True
-    enable_smile: bool = True
+    enable_emotions: bool = True
+    enable_gestures: bool = True
     log_gaze: bool = False  # also print every LookAt to the console
 
 
@@ -76,13 +80,16 @@ def build_and_run(cfg: AppConfig) -> None:
     from .sources.opencv_camera import OpenCVCamera
 
     behaviors = []
-    gaze = smile = None
+    gaze = emotion = None
     if cfg.enable_gaze:
         gaze = GazeFollow(cfg.gaze)
         behaviors.append(gaze)
-    if cfg.enable_smile:
-        smile = SmileMirror(cfg.smile)
-        behaviors.append(smile)
+    if cfg.enable_emotions:
+        cfg.emotion.policy = POLICIES[cfg.personality]
+        emotion = EmotionResponse(cfg.emotion)
+        behaviors.append(emotion)
+    if cfg.enable_gestures:
+        behaviors.append(HeadGestures(cfg.gestures))
 
     outputs: list[FaceOutput] = [ConsoleOutput(show_gaze=cfg.log_gaze)]
     face_out = None
@@ -94,7 +101,7 @@ def build_and_run(cfg: AppConfig) -> None:
     preview = None
     if cfg.preview:
         from .preview import Preview
-        preview = Preview(gaze=gaze, smile=smile, output=face_out)
+        preview = Preview(gaze=gaze, emotion=emotion, output=face_out)
 
     camera_kwargs = {} if cfg.backend is None else {"backend": cfg.backend}
     run(source=OpenCVCamera(cfg.camera, cfg.width, cfg.height, **camera_kwargs),
