@@ -89,7 +89,8 @@ The middle is deliberately neutral:
 
 ### Attaching another face renderer
 
-Write a class with `start()`, `send(commands)` and `close()` (see `outputs/base.py`), translate each `Command` to whatever your renderer understands, and add it to the outputs list in `app.py`.
+A renderer that understands protocol v1 needs nothing here: it connects to the same relay and hears every command, like [`voice-renderer/`](../voice-renderer/README.md) does.
+For a renderer with its own format, write a class with `start()`, `send(commands)` and `close()` (see `outputs/base.py`), translate each `Command` to whatever your renderer understands, and add it to the outputs list in `app.py`.
 `send` is called from the camera loop, so do network I/O on a background thread like `outputs/websocket_face.py` does.
 `MultiOutput` can drive several faces at once. The canvas face's wire format lives only in `outputs/face_protocol_v1.py`.
 

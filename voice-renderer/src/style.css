@@ -1,0 +1,133 @@
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: #070b18;
+  color: #d8e8ff;
+  font-family: system-ui, sans-serif;
+}
+
+.card {
+  max-width: 560px;
+  margin: 32px auto;
+  padding: 20px 22px;
+  border-radius: 18px;
+  background: rgba(14, 22, 44, 0.85);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
+}
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+h1 {
+  margin: 0;
+  font-size: 20px;
+}
+h3 {
+  margin: 16px 0 6px;
+  font-size: 12px;
+  color: #8fb3e0;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.status {
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: #3a2a14;
+  color: #ffcf7f;
+}
+.status[data-status='open'] {
+  background: #133a26;
+  color: #8ff0b8;
+}
+.status[data-status='closed'] {
+  background: #3a1520;
+  color: #ff9fae;
+}
+
+.scope {
+  display: block;
+  width: 100%;
+  height: 120px;
+  margin-top: 14px;
+  border-radius: 12px;
+  background: #050816;
+}
+.now {
+  margin: 8px 0 0;
+  text-align: center;
+  font-size: 15px;
+  color: #6c7fa3;
+  transition: color 0.2s;
+}
+.now.on {
+  color: #7fe0ff;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+button {
+  border: 0;
+  border-radius: 10px;
+  padding: 7px 12px;
+  background: #23345e;
+  color: #e6f1ff;
+  cursor: pointer;
+  font-size: 13px;
+}
+button:hover {
+  background: #2f4a85;
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 16px;
+  margin-top: 16px;
+  font-size: 13px;
+}
+.controls label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.controls .check {
+  flex-direction: row;
+  align-items: center;
+}
+
+.log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: 12px ui-monospace, monospace;
+  color: #9fb4d8;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 0;
+  background: rgba(5, 8, 22, 0.88);
+  font-size: 24px;
+}
+.overlay small {
+  font-size: 13px;
+  color: #8fb3e0;
+}
+.overlay[hidden] {
+  display: none;
+}

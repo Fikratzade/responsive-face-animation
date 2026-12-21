@@ -1,0 +1,19 @@
+{
+  "name": "robot-voice-renderer",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "The robot's voice: short, cute gesture sounds for each emotion, synthesized with Web Audio and driven by the face command protocol.",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}
