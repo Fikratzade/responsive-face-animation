@@ -1,10 +1,13 @@
 # Brain
 
 The robot's "brain": it watches the webcam, finds faces with MediaPipe, and tells the face what to do.
-Right now it has two reflexes:
+It behaves like a cute, friendly robot. Its reflexes:
 
 * **Gaze follow.** The face looks at you and follows you as you move. When you leave, it goes back to idle wandering.
-* **Smile mirror.** When you smile, the face smiles back, about as much as you do.
+* **Emotion response.** It reads six expressions from your face: happy, surprised, sad, angry, sleepy (yawning or heavy eyes) and curious (one eyebrow raised).
+  With the default `playful` personality it mostly mirrors you, and sometimes answers in a fun way: a bounce or a wink when you smile, a sympathetic tilt when you look sad.
+  It never gets angry back; it looks a bit worried instead. `--personality mirror` copies you exactly.
+* **Head gestures.** It nods when you nod, shakes when you shake your head, tilts when you hold your head tilted, and winks back when you wink.
 
 It runs natively (not in Docker), because containers on Windows can't reach the webcam.
 
@@ -29,7 +32,7 @@ Start the face first (`docker compose up` in the repository root, then open http
 .venv\Scripts\python -m face_brain
 ```
 
-A preview window shows the camera (mirrored like a selfie), the face box, where the robot is looking and your smile score.
+A preview window shows the camera (mirrored like a selfie), the face box, where the robot is looking, a bar per emotion score (the tick is where it reacts) and what it is answering with.
 Press `q` or `Esc` in it, or Ctrl+C in the terminal, to stop; the face is left neutral with idle gaze.
 The brain keeps running if the face isn't up, and connects when it appears.
 
@@ -42,7 +45,8 @@ The brain keeps running if the face isn't up, and connects when it appears.
 | `--face-url ws://host:5173/ws` | The face's WebSocket relay (default `ws://localhost:5173/ws`). |
 | `--no-face` | Don't connect to any face, only log the commands. |
 | `--no-preview` | No window (headless, e.g. on a Pi). |
-| `--no-gaze`, `--no-smile` | Turn a reflex off. |
+| `--personality playful\|mirror` | How it answers your expressions (default `playful`). |
+| `--no-gaze`, `--no-emotions`, `--no-gestures` | Turn a reflex off. |
 | `--no-mirror` | The camera image is already mirrored; don't flip gaze x. |
 | `-v` | Debug logging, including every gaze command. |
 
@@ -63,7 +67,8 @@ Tests (pure logic, no camera needed):
  FrameSource ──frame──▶ FacePerceiver ──Percept──▶ Brain ──Commands──▶ FaceOutput(s)
  (webcam)               (MediaPipe)               behaviors           (canvas face, console, …)
                                                   GazeFollow
-                                                  SmileMirror
+                                                  EmotionResponse
+                                                  HeadGestures
 ```
 
 Each arrow crosses a small interface (a `typing.Protocol`), so each box can be replaced alone:
@@ -72,7 +77,7 @@ Each arrow crosses a small interface (a `typing.Protocol`), so each box can be r
 | --- | --- | --- | --- |
 | Input | `sources.FrameSource` | `OpenCVCamera` (any USB/laptop cam) | a Picamera2 source on a Raspberry Pi |
 | Perception | `perception.FacePerceiver` | `MediaPipeFacePerceiver` (478 landmarks + 52 blendshapes) | another face model |
-| Decisions | `behaviors.Behavior` | `GazeFollow`, `SmileMirror` | more reflexes, or slower "thinking" skills |
+| Decisions | `behaviors.Behavior` | `GazeFollow`, `EmotionResponse`, `HeadGestures` | more reflexes, or slower "thinking" skills |
 | Output | `outputs.FaceOutput` | `WebSocketFaceOutput` (protocol v1) + `ConsoleOutput` | any other renderer |
 
 The middle is deliberately neutral:
@@ -100,10 +105,21 @@ The camera loop never waits on it. If two behaviors want to set the expression, 
 A gain above 1 lets the eyes reach the edge before you leave the picture. The position goes through a One Euro filter (steady when you're still, little lag when you move), then `LookAt` is sent at most 15 times a second and only when it moved more than a small dead zone.
 It is refreshed before the face's `holdMs` runs out. After 0.8 s without a face, `ReleaseGaze` hands the eyes back to idle wandering. With several faces, it follows the largest (usually the closest).
 
-**Smile.** The score is the mean of MediaPipe's `mouthSmileLeft` and `mouthSmileRight` blendshapes, smoothed.
-It switches on above 0.45 and off below 0.25 (hysteresis, so no flicker), with at least 0.4 s between switches. While smiling, the face's `happy` intensity follows your score (0.5 to 1), resent only on clear changes.
+**Emotions.** MediaPipe gives 52 blendshapes per face (ARKit names, 0..1), such as how much each lip corner smiles or each brow is lowered.
+`emotions.py` turns them into six scores with small, readable formulas based on the Facial Action Coding System. For example, sad is lip corners down plus inner brows up, and angry is brows lowered plus a wrinkled nose or pressed lips.
+These are heuristics, not a trained classifier, so they are easy to read and tune.
+Before scoring, it subtracts your own resting face: for the first 2 seconds it learns it quickly, and after that slowly and only while you look calm, so a naturally low brow isn't read as anger.
+It forgets after 10 s without a face, in case someone new shows up.
+The scores are smoothed, and an emotion must stay above its "on" threshold for a short hold time (long for sleepy, so talking isn't a yawn).
+The robot keeps responding until the score drops below "off" (hysteresis), or until another emotion is clearly stronger.
+Each emotion maps to a list of weighted `Reaction`s (expression, intensity gain, optional gesture), so the same smile doesn't always get the same answer. Edit `PLAYFUL` or add a personality in `behaviors/emotion_response.py`.
 
-Tune both in `GazeFollowConfig` and `SmileMirrorConfig` (`behaviors/`).
+**Head gestures.** Head pitch, yaw and roll come from MediaPipe's face transformation matrix.
+A nod is at least two up/down swings of 7 degrees or more within 1.2 s, while the head doesn't turn much (a shake is the same on yaw).
+A tilt is a roll of 14 degrees or more held for 0.6 s. A wink is one eye closed and the other open for 0.12 to 0.8 s.
+After answering a gesture it waits 2 s.
+
+Tune everything in `GazeFollowConfig`, `EmotionConfig` and `HeadGestureConfig` (`behaviors/`).
 
 ## Files
 
@@ -117,7 +133,8 @@ Tune both in `GazeFollowConfig` and `SmileMirrorConfig` (`behaviors/`).
 | `face_brain/filters.py` | One Euro filter. |
 | `face_brain/sources/` | `FrameSource` interface, OpenCV camera, camera listing. |
 | `face_brain/perception/` | `FacePerceiver` interface, MediaPipe Face Landmarker. |
-| `face_brain/behaviors/` | `Behavior` interface, gaze follow, smile mirror. |
+| `face_brain/emotions.py` | Emotion scores from blendshapes, and the resting-face baseline. |
+| `face_brain/behaviors/` | `Behavior` interface, gaze follow, emotion response (with personalities), head gestures. |
 | `face_brain/outputs/` | `FaceOutput` interface, protocol v1 mapping, WebSocket client, console, fan-out. |
 | `face_brain/preview.py` | Debug window. |
 | `tests/` | Unit tests for behaviors, protocol mapping and the brain. |

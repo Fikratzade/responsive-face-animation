@@ -5,7 +5,7 @@ A robot face project, organised as one folder per part:
 | Folder | What it is | Runs |
 | --- | --- | --- |
 | [`face-renderer/`](face-renderer/README.md) | The animated face (TypeScript + Vite, canvas) and its WebSocket command protocol. | Docker |
-| [`brain/`](brain/README.md) | Python webcam brain (OpenCV + MediaPipe): follows you with its eyes and smiles back. | Natively (needs the webcam) |
+| [`brain/`](brain/README.md) | Python webcam brain (OpenCV + MediaPipe): follows you with its eyes, reads your expressions and head gestures, and answers like a friendly robot. | Natively (needs the webcam) |
 
 ```
  webcam ─▶ brain (Python, native) ─ JSON over WebSocket ─▶ relay ─▶ face (browser canvas)
