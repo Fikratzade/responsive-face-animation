@@ -19,6 +19,7 @@ log = logging.getLogger(__name__)
 @dataclass
 class AppConfig:
     camera: int = 0
+    backend: int | None = None  # OpenCV CAP_* constant; None = platform default
     width: int = 640
     height: int = 480
     face_url: str | None = "ws://localhost:5173/ws"  # None: no renderer, console only
@@ -49,6 +50,7 @@ def run(source: FrameSource, perceiver: FacePerceiver, brain: Brain, output: Fac
             frames += 1
             if t - fps_t >= 1.0:
                 fps, frames, fps_t = frames / (t - fps_t), 0, t
+                log.debug("%.1f fps, %d face(s)", fps, len(percept.faces))
             if preview is not None and not preview.show(frame, percept, fps):
                 break
     except KeyboardInterrupt:
@@ -94,7 +96,8 @@ def build_and_run(cfg: AppConfig) -> None:
         from .preview import Preview
         preview = Preview(gaze=gaze, smile=smile, output=face_out)
 
-    run(source=OpenCVCamera(cfg.camera, cfg.width, cfg.height),
+    camera_kwargs = {} if cfg.backend is None else {"backend": cfg.backend}
+    run(source=OpenCVCamera(cfg.camera, cfg.width, cfg.height, **camera_kwargs),
         perceiver=MediaPipeFacePerceiver(keep_landmarks=cfg.preview),
         brain=Brain(behaviors),
         output=MultiOutput(outputs),

@@ -37,6 +37,7 @@ The brain keeps running if the face isn't up, and connects when it appears.
 | --- | --- |
 | `--list-cameras` | Show working camera indices and exit. |
 | `--camera N` | Camera index (default 0). |
+| `--backend msmf\|dshow\|any` | OpenCV capture backend. Default on Windows: Media Foundation (`msmf`). |
 | `--size 640x480` | Capture size. Larger frames are downscaled to this width. |
 | `--face-url ws://host:5173/ws` | The face's WebSocket relay (default `ws://localhost:5173/ws`). |
 | `--no-face` | Don't connect to any face, only log the commands. |
@@ -50,6 +51,11 @@ Tests (pure logic, no camera needed):
 ```powershell
 .venv\Scripts\python -m unittest discover -s tests -t .
 ```
+
+### Troubleshooting
+
+* **Black preview at about 1 fps.** That was DirectShow negotiating an uncompressed format the ASUS webcam only delivers very slowly. The brain now uses Media Foundation and asks for MJPG; if another camera shows the same, try `--backend dshow` or `--backend any`. It also logs a warning after 3 s of black frames.
+* **`--list-cameras`** prints each camera's brightness, so a black (IR or virtual) camera is easy to spot.
 
 ## Design
 

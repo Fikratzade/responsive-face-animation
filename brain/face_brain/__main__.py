@@ -13,6 +13,8 @@ def parse_args(argv=None) -> argparse.Namespace:
     p = argparse.ArgumentParser(prog="face_brain",
                                 description="Webcam brain for the robot face.")
     p.add_argument("--camera", type=int, default=0, help="camera index (default 0)")
+    p.add_argument("--backend", choices=["auto", "any", "msmf", "dshow", "v4l2"], default="auto",
+                   help="OpenCV capture backend (auto: Media Foundation on Windows)")
     p.add_argument("--list-cameras", action="store_true", help="list working camera indices and exit")
     p.add_argument("--size", default="640x480", help="capture size WxH (default 640x480)")
     p.add_argument("--face-url", default="ws://localhost:5173/ws",
@@ -37,17 +39,22 @@ def main(argv=None) -> None:
         logging.getLogger("face_brain").setLevel(logging.DEBUG)
     os.environ.setdefault("GLOG_minloglevel", "2")  # quieter MediaPipe native logs
 
+    backend = None
+    if args.backend != "auto":
+        from .sources.opencv_camera import BACKENDS
+        backend = BACKENDS[args.backend]
+
     if args.list_cameras:
         from .sources.opencv_camera import list_cameras
-        cams = list_cameras()
-        for i, w, h in cams:
-            print(f"camera {i}: {w}x{h}")
+        cams = list_cameras(**({} if backend is None else {"backend": backend}))
+        for i, w, h, mean in cams:
+            print(f"camera {i}: {w}x{h}  brightness {mean}{'  (black)' if mean < 3 else ''}")
         if not cams:
             print("no working camera found")
         return
 
     w, h = (int(v) for v in args.size.lower().split("x"))
-    cfg = AppConfig(camera=args.camera, width=w, height=h,
+    cfg = AppConfig(camera=args.camera, backend=backend, width=w, height=h,
                     face_url=None if args.no_face else args.face_url,
                     preview=not args.no_preview,
                     enable_gaze=not args.no_gaze, enable_smile=not args.no_smile,
