@@ -1,0 +1,16 @@
+[project]
+name = "face-brain"
+version = "0.1.0"
+description = "Webcam brain for the robot face: tracks faces with MediaPipe and drives a face renderer."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "mediapipe>=1.5",   # brings opencv-contrib-python (cv2) and numpy
+    "websockets>=17",
+]
+
+[project.scripts]
+face-brain = "face_brain.__main__:main"
+
+[tool.setuptools]
+packages = { find = { include = ["face_brain*"] } }

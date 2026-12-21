@@ -1,4 +1,4 @@
-# One service per part of the robot. The camera "brain" will be added here later.
+# Containerised parts of the robot. The camera brain (brain/) runs natively: Docker on Windows cannot reach the webcam.
 services:
   face:
     build: ./face-renderer

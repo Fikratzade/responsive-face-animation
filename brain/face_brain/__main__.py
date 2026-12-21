@@ -1,0 +1,60 @@
+"""Command line entry point: python -m face_brain --help"""
+
+from __future__ import annotations
+
+import argparse
+import logging
+import os
+
+from .app import AppConfig, build_and_run
+
+
+def parse_args(argv=None) -> argparse.Namespace:
+    p = argparse.ArgumentParser(prog="face_brain",
+                                description="Webcam brain for the robot face.")
+    p.add_argument("--camera", type=int, default=0, help="camera index (default 0)")
+    p.add_argument("--list-cameras", action="store_true", help="list working camera indices and exit")
+    p.add_argument("--size", default="640x480", help="capture size WxH (default 640x480)")
+    p.add_argument("--face-url", default="ws://localhost:5173/ws",
+                   help="WebSocket relay of the face renderer (default ws://localhost:5173/ws)")
+    p.add_argument("--no-face", action="store_true",
+                   help="don't connect to a face; only log commands")
+    p.add_argument("--no-preview", action="store_true", help="no debug window (headless, e.g. a Pi)")
+    p.add_argument("--no-gaze", action="store_true", help="disable gaze following")
+    p.add_argument("--no-smile", action="store_true", help="disable smile mirroring")
+    p.add_argument("--no-mirror", action="store_true",
+                   help="camera image is already mirrored (don't flip gaze x)")
+    p.add_argument("-v", "--verbose", action="store_true", help="debug logging, including every gaze command")
+    return p.parse_args(argv)
+
+
+def main(argv=None) -> None:
+    args = parse_args(argv)
+    logging.basicConfig(level=logging.INFO,
+                        format="%(asctime)s %(levelname)-7s %(name)s: %(message)s",
+                        datefmt="%H:%M:%S")
+    if args.verbose:
+        logging.getLogger("face_brain").setLevel(logging.DEBUG)
+    os.environ.setdefault("GLOG_minloglevel", "2")  # quieter MediaPipe native logs
+
+    if args.list_cameras:
+        from .sources.opencv_camera import list_cameras
+        cams = list_cameras()
+        for i, w, h in cams:
+            print(f"camera {i}: {w}x{h}")
+        if not cams:
+            print("no working camera found")
+        return
+
+    w, h = (int(v) for v in args.size.lower().split("x"))
+    cfg = AppConfig(camera=args.camera, width=w, height=h,
+                    face_url=None if args.no_face else args.face_url,
+                    preview=not args.no_preview,
+                    enable_gaze=not args.no_gaze, enable_smile=not args.no_smile,
+                    log_gaze=args.verbose)
+    cfg.gaze.mirror = not args.no_mirror
+    build_and_run(cfg)
+
+
+if __name__ == "__main__":
+    main()

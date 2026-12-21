@@ -4,8 +4,8 @@ A cute robot face drawn on an HTML canvas, driven by small JSON commands over a 
 Every change (expression, gaze, gestures) is eased by springs, so nothing ever snaps.
 It feels alive on its own: idle blinks, double blinks, tiny eye jitters, wandering gaze, breathing and sway.
 
-This is part one of a robot face project. Later, a Python "brain" (camera + OpenCV/MediaPipe,
-possibly on a Raspberry Pi running Chromium in kiosk mode) will send the same commands.
+This is part one of a robot face project. The Python brain in [`../brain/`](../brain/README.md) (camera + OpenCV/MediaPipe,
+later possibly on a Raspberry Pi running Chromium in kiosk mode) sends the same commands.
 
 ## Quick start
 
@@ -46,7 +46,7 @@ URL options: `?panel=0` hides the panel at start (kiosk), `?ws=ws://host:port/ws
 ## Architecture
 
 ```
- brain (Python, later)  ─┐
+ brain (Python)         ─┐
  tools/face_send.py     ─┼─ JSON over WebSocket ─▶  relay  ─▶  browser: CommandConnection
  anything else          ─┘                       (server/relay.mjs)          │
                                                                               ▼
