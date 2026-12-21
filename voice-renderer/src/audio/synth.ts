@@ -10,7 +10,7 @@ export interface PlayOptions {
 /**
  * Plays SoundRecipes with the Web Audio API.
  *
- *   tone: Oscillator ─(vibrato LFO on frequency)─▶ [LowPass] ─▶ Gain (envelope) ─┐
+ *   tone: Oscillator ─(FM + vibrato on frequency)─▶ [LowPass] ─▶ Gain (envelope) ─┐
  *   tone: ...                                                                     ├▶ master Gain ─▶ Compressor ─▶ speakers
  *                                                                                 │                     └▶ Analyser (for the scope)
  *
@@ -24,7 +24,7 @@ export class Synth {
   pitch = 1;
   private master: GainNode;
 
-  constructor(volume = 0.6) {
+  constructor(volume = 0.85) {
     this.ctx = new AudioContext({ latencyHint: 'interactive' });
     this.master = this.ctx.createGain();
     this.master.gain.value = volume;
@@ -79,8 +79,22 @@ export class Synth {
     }
 
     const stopAt: AudioScheduledSourceNode[] = [osc];
+    if (tone.fm) {
+      // Modulator follows the carrier's pitch path, so the timbre stays the same while gliding.
+      const mod = ctx.createOscillator();
+      mod.frequency.setValueAtTime(path[0] * tone.fm.ratio, start);
+      for (let i = 1; i < path.length; i++) {
+        mod.frequency.exponentialRampToValueAtTime(path[i] * tone.fm.ratio, start + (dur * i) / (path.length - 1));
+      }
+      const amount = ctx.createGain();
+      amount.gain.value = path[0] * tone.fm.index;
+      mod.connect(amount).connect(osc.frequency);
+      mod.start(start);
+      stopAt.push(mod);
+    }
     if (tone.vibrato) {
       const lfo = ctx.createOscillator();
+      lfo.type = tone.vibrato.shape ?? 'sine';
       lfo.frequency.value = tone.vibrato.rate;
       const depth = ctx.createGain();
       // cents -> Hz around the starting pitch (close enough for small depths)
@@ -93,9 +107,12 @@ export class Synth {
     const env = ctx.createGain();
     const peak = (tone.gain ?? 0.5) * volume;
     const attack = Math.min(tone.attack ?? 0.008, dur * 0.5);
+    // Fade in, hold (slightly softening), then a short exponential release: full-bodied, no clicks.
+    const release = Math.min(tone.release ?? 0.06, dur * 0.5);
     env.gain.setValueAtTime(0, start);
     env.gain.linearRampToValueAtTime(peak, start + attack);
-    env.gain.exponentialRampToValueAtTime(0.0001, end); // natural decay, no click at the end
+    env.gain.linearRampToValueAtTime(peak * 0.8, Math.max(start + attack, end - release));
+    env.gain.exponentialRampToValueAtTime(0.0001, end);
 
     let node: AudioNode = osc;
     if (tone.lowpass) {

@@ -16,7 +16,7 @@ export interface PanelHandlers {
 const STORAGE_KEY = 'robot-voice-settings';
 
 export function loadSettings(): PanelSettings {
-  const defaults: PanelSettings = { volume: 0.6, pitch: 1, muted: false };
+  const defaults: PanelSettings = { volume: 0.85, pitch: 1, muted: false };
   try {
     return { ...defaults, ...JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') };
   } catch {

@@ -1,8 +1,9 @@
 # Voice Renderer
 
-The robot's voice. For now it makes short, cute gesture sounds that go with each emotion and head gesture:
-a happy chirp, a surprised "boop?", a sad "aww", a grumpy "hmph", a sleepy yawn, a curious "hm?",
-"uh-huh" for a nod, "uh-uh" for a shake, a boing for a bounce, and more. Each one is under a second long.
+The robot's voice. For now it babbles short, cute robot phrases that go with each emotion and head gesture:
+a happy giggle that climbs into a trill, a surprised "whoa!", a sad "oh-nooo" sigh, a grumpy buzzy grumble, a long sleepy yawn,
+a curious "bee-boo-bee?", "boop-beep" for a nod, "no-no-no" for a shake, a boing for a bounce, a "ti-ti-ting" for a wink and scanning beeps
+when it looks around. Each lasts from about half a second to a second and a half.
 It is called a voice, not a sound player, because it is where speech will live later.
 
 It listens to the same JSON commands as the face (protocol v1, see [face-renderer/README.md](../face-renderer/README.md#command-protocol-v1)),
@@ -71,15 +72,21 @@ new commands without breaking it.
 
 There are no audio files. Every sound is synthesized when it plays, from a few lines of numbers in `sounds.ts`:
 
+* A sound is a short **phrase**: a few quick beeps whose melody tells the emotion, usually ending in one longer, expressive note.
+  Rising melodies sound happy or questioning, falling ones sad or "no".
 * Each **tone** is an oscillator (`sine` is soft, `triangle` a bit woody, `square` buzzy) whose pitch **glides** through a
-  list of frequencies. Rising glides sound happy or questioning, falling ones sad or tired.
-* A **volume envelope** fades in over a few milliseconds and decays exponentially, so nothing clicks.
-* Optional **vibrato** (a slow wobble for sad or sleepy, a fast one for a grumpy growl) and a **low-pass filter** to keep buzzy waves soft.
+  list of frequencies.
+* **FM** (a second oscillator wobbling the pitch very fast) gives the electronic, slightly metallic robot tone.
+  Whole-number ratios sound warm, odd ones like 1.41 sound more robotic.
+* **Vibrato**: a slow wobble for sad or sleepy, a fast one for a grumpy growl, and a square-shaped one that jumps between two
+  pitches for a "dee-dee-dee" trill.
+* A **volume envelope** fades in over a few milliseconds, holds, and releases, so notes are full but never click.
+  A **low-pass filter** keeps buzzy waves soft.
 * Every time a sound plays, its pitch varies by up to ±5% and its tempo by up to ±8%, so it never sounds like a recording.
   The brain's `intensity` changes the volume, so a slight smile gets a softer chirp.
 * All tones go through a master volume and a compressor (so overlapping tones don't clip) to the speakers.
 
-To make a new sound, add a recipe to `SOUNDS` and its button appears on the page. To change which sound answers an emotion, edit
+The `phrase()` helper in `recipe.ts` writes a run of beeps in one line. To make a new sound, add a recipe to `SOUNDS` and its button appears on the page. To change which sound answers an emotion, edit
 `EXPRESSION_SOUND` or `GESTURE_SOUND`. `neutral` is quiet by default.
 
 ### When it speaks
@@ -90,7 +97,7 @@ A robot that beeps at all of that is annoying, so the controller has a few rules
 * An expression makes a sound only when it **changes**. Intensity updates are silent.
 * Gaze, idle and blink are silent. Gestures always ask for their sound.
 * One sound at a time. If an expression and a gesture arrive together (the brain does that), they play one after the other with a short gap.
-* At most 2 sounds wait. A sound that waited more than 1.2 s is dropped, because it would answer something long gone.
+* At most 2 sounds wait. A sound that waited more than 2 s is dropped, because it would answer something long gone.
 * The same sound isn't repeated within 2.5 s.
 * While the sound is off (before the first click, or muted), nothing piles up for later.
 

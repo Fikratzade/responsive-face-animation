@@ -21,7 +21,7 @@ export interface VoiceConfig {
 export const DEFAULT_VOICE_CONFIG: VoiceConfig = {
   gapMs: 120,
   maxQueue: 2,
-  maxWaitMs: 1200,
+  maxWaitMs: 2000,
   repeatCooldownMs: 2500,
 };
 
