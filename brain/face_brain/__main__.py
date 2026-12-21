@@ -12,9 +12,13 @@ from .app import AppConfig, build_and_run
 def parse_args(argv=None) -> argparse.Namespace:
     p = argparse.ArgumentParser(prog="face_brain",
                                 description="Webcam brain for the robot face.")
-    p.add_argument("--camera", type=int, default=0, help="camera index (default 0)")
-    p.add_argument("--backend", choices=["auto", "any", "msmf", "dshow", "v4l2"], default="auto",
-                   help="OpenCV capture backend (auto: Media Foundation on Windows)")
+    p.add_argument("--camera", type=int, default=None,
+                   help="camera index (default: the last one that worked, else 0)")
+    p.add_argument("--backend", choices=["any", "msmf", "dshow", "v4l2"], default=None,
+                   help="OpenCV capture backend (default: the last one that worked, "
+                        "else msmf on Windows)")
+    p.add_argument("--no-auto-camera", action="store_true",
+                   help="don't switch cameras by itself when the picture is black or frozen")
     p.add_argument("--list-cameras", action="store_true", help="list working camera indices and exit")
     p.add_argument("--size", default="640x480", help="capture size WxH (default 640x480)")
     p.add_argument("--face-url", default="ws://localhost:5173/ws",
@@ -42,22 +46,19 @@ def main(argv=None) -> None:
         logging.getLogger("face_brain").setLevel(logging.DEBUG)
     os.environ.setdefault("GLOG_minloglevel", "2")  # quieter MediaPipe native logs
 
-    backend = None
-    if args.backend != "auto":
-        from .sources.opencv_camera import BACKENDS
-        backend = BACKENDS[args.backend]
-
     if args.list_cameras:
-        from .sources.opencv_camera import list_cameras
-        cams = list_cameras(**({} if backend is None else {"backend": backend}))
-        for i, w, h, mean in cams:
-            print(f"camera {i}: {w}x{h}  brightness {mean}{'  (black)' if mean < 3 else ''}")
-        if not cams:
-            print("no working camera found")
+        from .sources.opencv_camera import BACKEND_NAMES, BACKENDS, list_cameras
+        for name in [args.backend] if args.backend else BACKEND_NAMES:
+            cams = list_cameras(backend=BACKENDS[name])
+            for i, w, h, mean in cams:
+                print(f"{name:5s} camera {i}: {w}x{h}  brightness {mean}"
+                      f"{'  (black)' if mean <= 3 else ''}")
+            if not cams:
+                print(f"{name:5s} no camera found")
         return
 
     w, h = (int(v) for v in args.size.lower().split("x"))
-    cfg = AppConfig(camera=args.camera, backend=backend, width=w, height=h,
+    cfg = AppConfig(camera=args.camera, backend=args.backend, auto_camera=not args.no_auto_camera, width=w, height=h,
                     face_url=None if args.no_face else args.face_url,
                     preview=not args.no_preview,
                     enable_gaze=not args.no_gaze, enable_emotions=not args.no_emotions,

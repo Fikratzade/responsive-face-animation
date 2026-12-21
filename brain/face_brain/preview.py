@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Callable
+
 import cv2
 
 from .types import Frame, Percept
@@ -10,10 +12,15 @@ WINDOW = "face_brain"
 
 
 class Preview:
-    def __init__(self, gaze=None, emotion=None, output=None):
+    def __init__(self, gaze=None, emotion=None, output=None,
+                 keys: dict[str, tuple[str, Callable[[], None]]] | None = None,
+                 status: list[Callable[[], str]] | None = None):
         self.gaze = gaze
         self.emotion = emotion
         self.output = output
+        # Extra key bindings: {"c": ("next camera", callback)}. Digits may be bound too.
+        self.keys = keys or {}
+        self.status = status or []
 
     def show(self, frame: Frame, percept: Percept, fps: float) -> bool:
         """Draw and display. Returns False when the user pressed q or Esc."""
@@ -33,6 +40,7 @@ class Preview:
         img = cv2.flip(img, 1)
 
         lines = [f"{fps:4.1f} fps   faces: {len(percept.faces)}"]
+        lines += [s() for s in self.status]
         if self.gaze is not None:
             g = self.gaze.current
             lines.append("gaze: idle" if g is None else f"gaze: x {g[0]:+.2f}  y {g[1]:+.2f}")
@@ -64,9 +72,19 @@ class Preview:
             cv2.putText(img, text, (10, 24 + i * 22), cv2.FONT_HERSHEY_SIMPLEX, 0.6,
                         (255, 255, 255), 1, cv2.LINE_AA)
 
+        if self.keys:
+            help_text = "  ".join(f"[{k.upper()}] {label}" for k, (label, _) in self.keys.items()
+                                  if label)
+            cv2.putText(img, help_text, (10, h - 4 - 18 * (6 if self.emotion else 0) - 6),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.42, (0, 0, 0), 3, cv2.LINE_AA)
+            cv2.putText(img, help_text, (10, h - 4 - 18 * (6 if self.emotion else 0) - 6),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.42, (0, 220, 255), 1, cv2.LINE_AA)
+
         cv2.imshow(WINDOW, img)
         key = cv2.waitKey(1) & 0xFF
         closed = cv2.getWindowProperty(WINDOW, cv2.WND_PROP_VISIBLE) < 1
+        if key != 0xFF and chr(key).lower() in self.keys:
+            self.keys[chr(key).lower()][1]()
         return key not in (ord("q"), 27) and not closed
 
     def close(self) -> None:

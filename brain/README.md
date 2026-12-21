@@ -33,14 +33,29 @@ Start the face first (`docker compose up` in the repository root, then open http
 ```
 
 A preview window shows the camera (mirrored like a selfie), the face box, where the robot is looking, a bar per emotion score (the tick is where it reacts) and what it is answering with.
+Keys in the preview window:
+
+| Key | Action |
+| --- | --- |
+| `C` | Next camera |
+| `B` | Next capture backend (Media Foundation / DirectShow on Windows) |
+| `0`-`3` | Pick a camera by index |
+| `A` | Automatic camera switching on/off |
+| `Q`, `Esc` | Quit |
+
+The current camera, backend and state ("ok", "black image", "no frames") are shown at the top.
+If the picture stays black or frozen for 3 seconds (lid closed, monitor plugged in, another app took the camera), the brain switches to the next camera/backend by itself and keeps trying until one works.
+The last camera that delivered a real picture is remembered in `settings.local.json` (not committed) and used next time.
+
 Press `q` or `Esc` in it, or Ctrl+C in the terminal, to stop; the face is left neutral with idle gaze.
 The brain keeps running if the face isn't up, and connects when it appears.
 
 | Option | Meaning |
 | --- | --- |
-| `--list-cameras` | Show working camera indices and exit. |
-| `--camera N` | Camera index (default 0). |
-| `--backend msmf\|dshow\|any` | OpenCV capture backend. Default on Windows: Media Foundation (`msmf`). |
+| `--list-cameras` | Show every camera on every backend with its brightness, and exit. |
+| `--camera N` | Camera index (default: the last one that worked, else 0). |
+| `--backend msmf\|dshow\|any` | OpenCV capture backend (default: the last one that worked, else `msmf` on Windows). |
+| `--no-auto-camera` | Don't switch cameras by itself. |
 | `--size 640x480` | Capture size. Larger frames are downscaled to this width. |
 | `--face-url ws://host:5173/ws` | The face's WebSocket relay (default `ws://localhost:5173/ws`). |
 | `--no-face` | Don't connect to any face, only log the commands. |
@@ -58,8 +73,9 @@ Tests (pure logic, no camera needed):
 
 ### Troubleshooting
 
-* **Black preview at about 1 fps.** That was DirectShow negotiating an uncompressed format the ASUS webcam only delivers very slowly. The brain now uses Media Foundation and asks for MJPG; if another camera shows the same, try `--backend dshow` or `--backend any`. It also logs a warning after 3 s of black frames.
-* **`--list-cameras`** prints each camera's brightness, so a black (IR or virtual) camera is easy to spot.
+* **Black preview at about 1 fps.** That was DirectShow negotiating an uncompressed format the ASUS webcam only delivers very slowly. The brain asks every camera for MJPG, which fixes it on both backends.
+* **Black after plugging in a monitor or closing the lid.** With the lid closed the built-in webcam sees nothing, and docking can reorder devices. Wait 3 s for the automatic switch, or press `C`/`B` in the preview. An external or phone camera (e.g. Camo) shows up as another index.
+* **`--list-cameras`** prints each camera's brightness on each backend, so a black (IR or covered) camera is easy to spot.
 
 ## Design
 
@@ -132,7 +148,8 @@ Tune everything in `GazeFollowConfig`, `EmotionConfig` and `HeadGestureConfig` (
 | `face_brain/commands.py` | What a face can be asked to do. |
 | `face_brain/brain.py` | Runs the behaviors, isolates failures. |
 | `face_brain/filters.py` | One Euro filter. |
-| `face_brain/sources/` | `FrameSource` interface, OpenCV camera, camera listing. |
+| `face_brain/sources/` | `FrameSource` interface, OpenCV camera, `SelectableCamera` (runtime switching, auto-fallback), camera listing. |
+| `face_brain/settings.py` | Remembers local choices (last working camera) in `settings.local.json`. |
 | `face_brain/perception/` | `FacePerceiver` interface, MediaPipe Face Landmarker. |
 | `face_brain/emotions.py` | Emotion scores from blendshapes, and the resting-face baseline. |
 | `face_brain/behaviors/` | `Behavior` interface, gaze follow, emotion response (with personalities), head gestures. |

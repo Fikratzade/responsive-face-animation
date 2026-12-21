@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 import sys
-import time
 
 import cv2
 
@@ -13,6 +12,15 @@ from ..types import Frame
 log = logging.getLogger(__name__)
 
 BACKENDS = {"any": cv2.CAP_ANY, "msmf": cv2.CAP_MSMF, "dshow": cv2.CAP_DSHOW, "v4l2": cv2.CAP_V4L2}
+# Backends worth trying on this platform, best first.
+BACKEND_NAMES: tuple[str, ...] = (("msmf", "dshow") if sys.platform == "win32"
+                                  else ("v4l2", "any") if sys.platform.startswith("linux") else ("any",))
+
+
+def is_black(frame: Frame) -> bool:
+    """A (nearly) black frame: lid closed, lens covered, or a camera that isn't really streaming."""
+    return float(frame[::16, ::16].mean()) <= 3.0
+
 # Media Foundation on Windows. DirectShow without MJPG gave black frames at 1 fps on
 # the ASUS FHD webcam, because it negotiates an uncompressed format the camera can
 # only deliver very slowly. We still request MJPG below, which fixes DShow too.
@@ -28,8 +36,6 @@ class OpenCVCamera:
         self.fps = fps
         self.backend = backend
         self._cap: cv2.VideoCapture | None = None
-        self._dark_since: float | None = None
-        self._warned_dark = False
 
     def open(self) -> None:
         cap = cv2.VideoCapture(self.index, self.backend)
@@ -50,23 +56,11 @@ class OpenCVCamera:
         ok, frame = self._cap.read()
         if not ok:
             return None
-        self._check_dark(frame)
         # Some drivers ignore the requested size; downscale so detection stays cheap.
         h, w = frame.shape[:2]
         if w > self.width:
             frame = cv2.resize(frame, (self.width, int(h * self.width / w)), interpolation=cv2.INTER_AREA)
         return frame
-
-    def _check_dark(self, frame: Frame) -> None:
-        """Warn once if the camera keeps delivering (nearly) black frames."""
-        now = time.monotonic()
-        if frame[::16, ::16].mean() > 3:
-            self._dark_since = None
-            return
-        self._dark_since = self._dark_since or now
-        if not self._warned_dark and now - self._dark_since > 3:
-            self._warned_dark = True
-            log.warning("camera %d delivers black frames: try another --camera or --backend", self.index)
 
     def close(self) -> None:
         if self._cap is not None:
