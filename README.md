@@ -9,11 +9,12 @@ A robot face project, organised as one folder per part:
 | [`brain/`](brain/README.md) | Python webcam brain (OpenCV + MediaPipe): follows you with its eyes, reads your expressions and head gestures, and answers like a friendly robot. | Natively (needs the webcam) |
 
 ```
- webcam ─▶ brain (Python, native) ─ JSON over WebSocket ─▶ relay ─┬─▶ face  (browser canvas, :5173)
-                                                                  └─▶ voice (browser Web Audio, :5174)
+ webcam ─▶ brain (Python, native) ─ JSON over WebSocket ─▶ relay ─┬─▶ face  (canvas)     ┐ both run in the one
+                                                                  └─▶ voice (Web Audio)  ┘ page you open, :5173
 ```
 
 The relay sends every command to every listener, so each renderer attaches on its own and the brain doesn't need to know how many there are.
+Face and voice are separate projects and containers. The face page loads the voice in the background (from the voice container, port 5174), so you only open one URL.
 
 ## Quick start
 
@@ -23,7 +24,8 @@ The relay sends every command to every listener, so each renderer attaches on it
    docker compose up --build
    ```
 
-   Open http://localhost:5173 for the face and http://localhost:5174 for the voice (click once there to turn the sound on).
+   Open http://localhost:5173. Click or press a key once on the face to turn the sound on (browsers need that before any page plays sound).
+   http://localhost:5174 is the voice's own "sound lab" page for trying and tuning the sounds; don't keep it open alongside the face, or you hear everything twice.
 
 2. Start the brain. The one-time setup (venv, packages, model file) is in [brain/README.md](brain/README.md). Then:
 

@@ -4,6 +4,7 @@ import { FaceRenderer } from './face/renderer.ts';
 import { CommandConnection, defaultRelayUrl } from './net/connection.ts';
 import type { Command } from './protocol.ts';
 import { TestPanel } from './ui/testPanel.ts';
+import { loadVoice } from './voice.ts';
 
 /**
  * Wiring only. Data flows one way:
@@ -30,6 +31,9 @@ new CommandConnection(
   (status) => panel.setStatus(status, url),
   (error, raw) => panel.log(`rejected (${error}): ${raw.slice(0, 80)}`),
 );
+
+// The robot's voice (../voice-renderer) plays along in this same page.
+loadVoice((text) => panel.log(text));
 
 let last = performance.now();
 function frame(now: number): void {

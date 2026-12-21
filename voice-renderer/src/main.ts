@@ -1,34 +1,36 @@
 import './style.css';
 import { SOUNDS } from './audio/sounds.ts';
-import { Synth } from './audio/synth.ts';
-import { defaultRelayUrl, RelayConnection } from './net/connection.ts';
-import { parseVoiceCommand } from './protocol.ts';
-import { loadSettings, Panel, type PanelSettings } from './ui/panel.ts';
+import { defaultRelayUrl } from './net/connection.ts';
+import { loadSettings, Panel } from './ui/panel.ts';
 import { Scope } from './ui/scope.ts';
-import { VoiceController } from './voice/controller.ts';
+import { Voice } from './voice/voice.ts';
 
 /**
- * Wiring only. Data flows one way:
- *   relay (brain, face_send.py, ...) -> parseVoiceCommand -> VoiceController -> Synth -> speakers
- *   test buttons ---------------------------------------------^
+ * The voice's own page (the "sound lab"): the voice plus a test panel.
+ *   relay (brain, face_send.py, ...) -> Voice (parse -> VoiceController -> Synth) -> speakers
+ *   test buttons ----------------------------------^
  */
 const settings = loadSettings();
-const synth = new Synth(settings.volume);
-synth.pitch = settings.pitch;
+const url = defaultRelayUrl();
 
 const panel = new Panel(document.querySelector('#app')!, settings, {
-  unlock: () => void synth.unlock(),
+  unlock: () => void voice.unlock(),
   say: (id) => {
-    void synth.unlock();
-    controller.say(id, performance.now());
+    void voice.unlock();
+    voice.controller.say(id, performance.now());
   },
-  settings: applySettings,
+  settings: (s) => {
+    voice.synth.setVolume(s.volume);
+    voice.synth.pitch = s.pitch;
+    voice.setMuted(s.muted);
+  },
 });
 
-const controller = new VoiceController(
-  { play: (id, intensity) => synth.play(SOUNDS[id], { intensity }) * 1000 },
-  undefined,
-  (e) => {
+const voice = new Voice({
+  relayUrl: url,
+  volume: settings.volume,
+  pitch: settings.pitch,
+  onEvent: (e) => {
     if (e.kind === 'play') {
       panel.showSaying(e.id, 600);
       panel.log(`♪ ${SOUNDS[e.id].label}  (${e.cause})`);
@@ -36,34 +38,10 @@ const controller = new VoiceController(
       panel.log(`· skipped ${SOUNDS[e.id].label}: ${e.reason}`);
     }
   },
-);
-
-function applySettings(s: PanelSettings): void {
-  synth.setVolume(s.volume);
-  synth.pitch = s.pitch;
-  // Locked audio can't play: treat it as muted so nothing piles up for later.
-  controller.muted = s.muted || !synth.unlocked;
-}
-
-synth.ctx.addEventListener('statechange', () => {
-  panel.setUnlocked(synth.unlocked);
-  applySettings(settings);
+  onStatus: (status) => panel.setStatus(status, url),
 });
-// Works without a click when the browser allows autoplay (e.g. Chromium kiosk with
-// --autoplay-policy=no-user-gesture-required); otherwise the overlay asks for one.
-void synth.unlock().catch(() => {});
-panel.setUnlocked(synth.unlocked);
-applySettings(settings);
+voice.setMuted(settings.muted);
 
-const url = defaultRelayUrl();
-new RelayConnection(
-  url,
-  (raw) => {
-    const cmd = parseVoiceCommand(raw);
-    if (cmd) controller.handle(cmd, performance.now());
-  },
-  (status) => panel.setStatus(status, url),
-);
-
-setInterval(() => controller.tick(performance.now()), 50);
-new Scope(panel.scopeCanvas, synth.analyser);
+voice.synth.ctx.addEventListener('statechange', () => panel.setUnlocked(voice.unlocked));
+panel.setUnlocked(voice.unlocked);
+new Scope(panel.scopeCanvas, voice.synth.analyser);

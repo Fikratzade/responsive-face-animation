@@ -41,7 +41,15 @@ python tools/face_send.py gaze 0.6 -0.2
 python tools/face_send.py demo
 ```
 
-URL options: `?panel=0` hides the panel at start (kiosk), `?ws=ws://host:port/ws` points at another relay.
+URL options: `?panel=0` hides the panel at start (kiosk), `?ws=ws://host:port/ws` points at another relay,
+`?voice=0` turns the voice off, `?voice=<url>` loads it from elsewhere.
+
+### The voice in the same page
+
+`src/voice.ts` loads the robot's voice ([`../voice-renderer/`](../voice-renderer/README.md), its own project and container) into this page from
+`http://<host>:5174/embed.js`, so face and sounds need only one URL. The voice listens to the relay by itself; the face knows nothing else about it.
+The first click or key press on the page turns the sound on, and a small "click for sound" hint shows until then.
+If the voice container isn't running, the panel logs that and the face works as before.
 
 ## Architecture
 
@@ -73,6 +81,7 @@ They only move targets.** The controller moves the visible values toward the tar
 | `src/face/controller.ts` | Applies commands, runs the idle "alive" layer, blinks and gestures, outputs a `FaceFrame`. |
 | `src/face/renderer.ts` | Stateless canvas drawing of a `FaceFrame`: eyes, eyeballs, lids, brows, mouth, blush. |
 | `src/net/connection.ts` | WebSocket client with auto-reconnect. |
+| `src/voice.ts` | Loads the optional voice into this page. |
 | `src/ui/testPanel.ts` | Test panel, keyboard shortcuts, follow-mouse. Emits the same `Command`s as the network. |
 | `server/relay.mjs` | Tiny WebSocket hub: forwards each JSON message to all other clients. |
 | `vite.config.ts` | Runs the relay inside `npm run dev` / `npm run preview` at `/ws`. |
@@ -137,7 +146,9 @@ docker compose run --rm -p 4173:4173 face sh -c "npm run build && npm run previe
 
 That builds static files into `dist/` and serves them, plus the relay, on port 4173.
 
-Then point Chromium at `http://localhost:4173/?panel=0` in kiosk mode. Or serve `dist/` with any
+Then point Chromium at `http://localhost:4173/?panel=0` in kiosk mode. For the voice, also run the voice preview on port 4174
+(see [voice-renderer/README.md](../voice-renderer/README.md#raspberry-pi--kiosk-notes)); the face page loads it from there,
+and `--autoplay-policy=no-user-gesture-required` lets it play without a click. Or serve `dist/` with any
 static server and run `npm run relay` (port 8765), opening the face with `?ws=ws://localhost:8765/ws`.
 
 ## Tech stack

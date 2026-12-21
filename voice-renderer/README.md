@@ -8,6 +8,7 @@ It is called a voice, not a sound player, because it is where speech will live l
 
 It listens to the same JSON commands as the face (protocol v1, see [face-renderer/README.md](../face-renderer/README.md#command-protocol-v1)),
 so the brain drives it without any change. It is a separate project with its own Dockerfile and no code shared with the face.
+Normally it runs inside the face page (see [Two ways to run it](#two-ways-to-run-it)), so you only open the face.
 
 ## Quick start
 
@@ -17,7 +18,7 @@ From the **repository root** (this starts the face, which hosts the command rela
 docker compose up --build
 ```
 
-Open http://localhost:5174 and click once to turn the sound on (browsers only play sound after a click).
+Open http://localhost:5173 (the face) and click or press a key once to turn the sound on (browsers only play sound after a click).
 Then start the brain as usual, or send commands by hand (inside `face-renderer/`):
 
 ```powershell
@@ -26,8 +27,9 @@ python tools/face_send.py gesture bounce
 python tools/face_send.py demo
 ```
 
-The page shows whether it is connected to the relay, a live waveform of what it is saying, a button per sound,
-volume, voice pitch, mute (all remembered in the browser), and a log of what it heard and said.
+To try and tune sounds, open the voice's own page, the "sound lab", at http://localhost:5174 instead of the face. It shows whether it is connected to the relay,
+a live waveform of what it is saying, a button per sound, volume, voice pitch, mute (all remembered in the browser), and a log of what it heard and said.
+Don't keep both open, or every sound plays twice.
 
 URL options: `?ws=ws://host:port/ws` points at another relay. By default it uses port 5173 on the host that serves the page.
 
@@ -49,6 +51,16 @@ The relay sends every message to every other client, so the voice is just one mo
 Any number of renderers can listen at once. The voice ignores messages it has no sound for, so the face can grow
 new commands without breaking it.
 
+### Two ways to run it
+
+* **Inside another page (normal use).** The voice server also serves `/embed.js`. Any page can `import('http://<host>:5174/embed.js')`
+  and the whole voice runs there, with no UI except a small "click for sound" hint until the first click or key press turns the sound on.
+  It connects to that page's own `/ws` (where the face serves the relay), or to `?ws=...` from the page URL.
+  The face page does this by default (`face-renderer/src/voice.ts`). CORS is enabled on the voice server so another origin can load it.
+* **On its own page** at http://localhost:5174, the sound lab with the test panel.
+
+Both use the same `Voice` class (`src/voice/voice.ts`): relay connection, controller and synth wired together.
+
 ## Design
 
 ```
@@ -63,6 +75,9 @@ new commands without breaking it.
 | `src/audio/recipe.ts` | A sound as data: a few `Tone`s on a timeline (wave, pitch path, volume, vibrato, filter). |
 | `src/audio/sounds.ts` | **The sound vocabulary.** One recipe per emotion and gesture, and which command plays which sound. Tune here. |
 | `src/audio/synth.ts` | Plays a recipe with the Web Audio API, slightly different every time. |
+| `src/voice/voice.ts` | A complete running voice: relay connection, controller and synth wired together. |
+| `src/embed.ts` | Runs the voice inside another page (served as `/embed.js`), with a "click for sound" hint. |
+| `src/main.ts` | The sound lab page. |
 | `src/voice/controller.ts` | Decides what to say and when. Pure logic, unit-tested. |
 | `src/net/connection.ts` | Listen-only WebSocket client with auto-reconnect. |
 | `src/ui/panel.ts`, `src/ui/scope.ts` | Test page and the live waveform. |
@@ -111,14 +126,14 @@ so it is the place to choose between a gesture sound and a spoken line. The brai
 
 ## Raspberry Pi / kiosk notes
 
-Build static files and serve them on port 4174:
+Build static files (including `embed.js`) and serve them on port 4174, next to the face preview on 4173, which loads the voice from there:
 
 ```powershell
 docker compose run --rm -p 4174:4174 voice sh -c "npm run build && npm run preview"
 ```
 
 In a kiosk with no one to click, start Chromium with `--autoplay-policy=no-user-gesture-required` and the sound turns on by itself.
-The face and the voice can also be two tabs or windows of the same Chromium.
+Open only the face in the kiosk.
 
 ## Tech stack
 
